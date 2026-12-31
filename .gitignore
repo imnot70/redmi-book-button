@@ -1,0 +1,11 @@
+# .NET build output
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Local worktrees and agent tooling
+.worktrees/
+.superpowers/
+.zcode/
