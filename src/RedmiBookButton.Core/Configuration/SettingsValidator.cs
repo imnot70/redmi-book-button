@@ -87,6 +87,22 @@ public static class SettingsValidator
             errors.Add("短按动作无效。");
         }
 
+        if (settings.ShortPressAction == ShortPressAction.LaunchApplication)
+        {
+            if (settings.ApplicationLaunch is null || string.IsNullOrWhiteSpace(settings.ApplicationLaunch.TargetPath))
+            {
+                errors.Add("启动应用动作必须配置启动目标。");
+            }
+            else if (!Enum.IsDefined(settings.ApplicationLaunch.TargetKind))
+            {
+                errors.Add("应用启动目标类型无效。");
+            }
+            else if (!Path.IsPathFullyQualified(settings.ApplicationLaunch.TargetPath))
+            {
+                errors.Add("应用启动目标必须是绝对路径。");
+            }
+        }
+
         return errors;
     }
 

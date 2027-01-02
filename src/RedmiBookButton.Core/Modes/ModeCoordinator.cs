@@ -29,6 +29,17 @@ public sealed class ModeCoordinator
 
     public ModeProfile ActiveMode => _modeManager.ActiveMode;
 
+    public ModeSwitchResult ApplyStartupMode()
+    {
+        var result = _modeManager.SelectMode(_settings.ActiveModeId);
+        if (!result.Applied)
+        {
+            return new ModeSwitchResult(false, false, result.ActiveMode, result.Error);
+        }
+
+        return new ModeSwitchResult(true, false, result.ActiveMode, null);
+    }
+
     public ModeSwitchResult SelectMode(string modeId) => PersistAppliedMode(_modeManager.SelectMode(modeId));
 
     public ModeSwitchResult CycleNextMode() => PersistAppliedMode(_modeManager.CycleNext());

@@ -55,6 +55,31 @@ public sealed class ModeCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public void ApplyStartupMode_DoesNotRewriteMigratedSchema1()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var originalSettings = AppSettingsDefaults.Create() with { SchemaVersion = 1 };
+        var original = JsonSerializer.Serialize(originalSettings);
+        File.WriteAllText(path, original);
+        var store = new SettingsStore();
+        var loaded = store.LoadOrDefault(path);
+        var manager = new ModeManager(loaded.Settings, new[] { new ModeManagerTests.RecordingFeatureHandler() });
+        var coordinator = new ModeCoordinator(
+            manager,
+            store,
+            loaded.Settings,
+            path,
+            loaded.RequiresExplicitSave);
+
+        var result = coordinator.ApplyStartupMode();
+
+        Assert.True(result.Applied);
+        Assert.False(result.Persisted);
+        Assert.Equal(ModeProfile.DefaultId, result.ActiveMode.Id);
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void ExplicitSaveUpdatesRuntimeAndPersists()
     {
         var path = Path.Combine(_directory, "settings.json");

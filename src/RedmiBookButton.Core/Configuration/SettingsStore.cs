@@ -41,6 +41,15 @@ public sealed class SettingsStore
                 return new SettingsLoadResult(defaults, "配置内容为空，已使用默认模式。", true);
             }
 
+            if (settings.SchemaVersion == 1)
+            {
+                settings = settings with
+                {
+                    SchemaVersion = AppSettingsDefaults.CurrentSchemaVersion,
+                    ApplicationLaunch = null
+                };
+            }
+
             var errors = SettingsValidator.Validate(settings);
             if (errors.Count != 0)
             {

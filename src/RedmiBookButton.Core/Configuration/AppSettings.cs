@@ -5,7 +5,8 @@ namespace RedmiBookButton.Core.Configuration;
 public enum ShortPressAction
 {
     None,
-    CycleModes
+    CycleModes,
+    LaunchApplication
 }
 
 public sealed record AppSettings(
@@ -14,11 +15,12 @@ public sealed record AppSettings(
     ShortPressAction ShortPressAction,
     int LongPressThresholdMs,
     int OverlayDurationMs,
-    IReadOnlyList<ModeProfile> Modes);
+    IReadOnlyList<ModeProfile> Modes,
+    ApplicationLaunchSettings? ApplicationLaunch = null);
 
 public static class AppSettingsDefaults
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public const int DefaultLongPressThresholdMs = 800;
     public const int DefaultOverlayDurationMs = 1200;
 

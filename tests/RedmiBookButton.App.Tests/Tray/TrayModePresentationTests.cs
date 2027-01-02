@@ -1,4 +1,5 @@
 using RedmiBookButton.App.Tray;
+using RedmiBookButton.Core.Configuration;
 using RedmiBookButton.Core.Input;
 using RedmiBookButton.Core.Modes;
 using Xunit;

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using RedmiBookButton.App.Applications;
 using RedmiBookButton.App.Input;
 using RedmiBookButton.App.Startup;
 using RedmiBookButton.App.UI;
@@ -17,6 +18,8 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly KeyboardRemappingController _remappingController;
     private readonly LowLevelKeyboardHook _keyboardHook;
     private readonly StartupRegistrationService _startupRegistration = new();
+    private readonly ShortPressActionDispatcher _shortPressActionDispatcher;
+    private readonly IInstalledApplicationCatalog _applicationCatalog;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu;
     private readonly ToolStripMenuItem _modeMenuItem;
@@ -30,8 +33,14 @@ public sealed class TrayApplicationContext : ApplicationContext
     private bool _requiresExplicitSave;
     private bool _isClosing;
 
-    public TrayApplicationContext()
+    public TrayApplicationContext(
+        ShortPressActionDispatcher shortPressActionDispatcher,
+        IInstalledApplicationCatalog applicationCatalog)
     {
+        _shortPressActionDispatcher = shortPressActionDispatcher
+            ?? throw new ArgumentNullException(nameof(shortPressActionDispatcher));
+        _applicationCatalog = applicationCatalog
+            ?? throw new ArgumentNullException(nameof(applicationCatalog));
         _settingsPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "RedmiBookButton",
@@ -71,7 +80,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _notifyIcon.DoubleClick += (_, _) => OpenSettings();
 
         TryStartRawInput();
-        var initialMode = _modeCoordinator.SelectMode(_settings.ActiveModeId);
+        var initialMode = _modeCoordinator.ApplyStartupMode();
         ApplyModeResult(initialMode, showToast: false);
         RefreshModePresentation();
 
@@ -95,7 +104,8 @@ public sealed class TrayApplicationContext : ApplicationContext
                 _requiresExplicitSave,
                 _requiresExplicitSave ? _loadWarning : null,
                 _modeCoordinator,
-                _startupRegistration);
+                _startupRegistration,
+                _applicationCatalog);
             _settingsForm.SettingsSaved += OnSettingsSaved;
             _settingsForm.ModeSwitchCompleted += OnModeSwitchCompleted;
             _settingsForm.FormClosed += (_, _) => _settingsForm = null;
@@ -174,15 +184,32 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private void ExecuteShortPress()
-    {
-        if (_settings.ShortPressAction == ShortPressAction.None)
-        {
-            return;
-        }
+    private void ExecuteShortPress() => _ = ExecuteShortPressAsync();
 
-        var result = _modeCoordinator.CycleNextMode();
-        ApplyModeResult(result, showToast: true);
+    private async Task ExecuteShortPressAsync()
+    {
+        try
+        {
+            var result = await _shortPressActionDispatcher.DispatchAsync(
+                _settings.ShortPressAction,
+                _settings.ApplicationLaunch,
+                _modeCoordinator.CycleNextMode);
+
+            if (result.ModeSwitch is not null)
+            {
+                ApplyModeResult(result.ModeSwitch, showToast: true);
+                return;
+            }
+
+            if (result.ApplicationLaunch is { Succeeded: false } launchResult)
+            {
+                ShowBalloon("应用启动失败", launchResult.ErrorMessage ?? "无法启动所选应用。");
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowBalloon("应用启动失败", exception.Message);
+        }
     }
 
     private void SelectDefaultMode()

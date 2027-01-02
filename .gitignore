@@ -9,3 +9,6 @@
 .worktrees/
 .superpowers/
 .zcode/
+
+# Release artifacts
+/artifacts/

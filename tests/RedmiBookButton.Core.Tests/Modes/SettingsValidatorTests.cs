@@ -106,4 +106,63 @@ public sealed class SettingsValidatorTests
 
         Assert.Empty(SettingsValidator.Validate(settings));
     }
+
+    [Fact]
+    public void RejectsLaunchActionWithoutApplicationTarget()
+    {
+        var settings = AppSettingsDefaults.Create() with
+        {
+            ShortPressAction = ShortPressAction.LaunchApplication
+        };
+
+        var errors = SettingsValidator.Validate(settings);
+
+        Assert.Contains(errors, error => error.Contains("启动目标", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AllowsLaunchActionWithMissingFilePath()
+    {
+        var settings = AppSettingsDefaults.Create() with
+        {
+            ShortPressAction = ShortPressAction.LaunchApplication,
+            ApplicationLaunch = new ApplicationLaunchSettings(
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing.exe"),
+                ApplicationLaunchTargetKind.Executable)
+        };
+
+        Assert.Empty(SettingsValidator.Validate(settings));
+    }
+
+    [Fact]
+    public void RejectsLaunchActionWithRelativeTargetPath()
+    {
+        var settings = AppSettingsDefaults.Create() with
+        {
+            ShortPressAction = ShortPressAction.LaunchApplication,
+            ApplicationLaunch = new ApplicationLaunchSettings(
+                "relative-app.exe",
+                ApplicationLaunchTargetKind.Executable)
+        };
+
+        var errors = SettingsValidator.Validate(settings);
+
+        Assert.Contains(errors, error => error.Contains("绝对路径", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RejectsLaunchActionWithUndefinedTargetKind()
+    {
+        var settings = AppSettingsDefaults.Create() with
+        {
+            ShortPressAction = ShortPressAction.LaunchApplication,
+            ApplicationLaunch = new ApplicationLaunchSettings(
+                "C:\\Programs\\app.exe",
+                (ApplicationLaunchTargetKind)999)
+        };
+
+        var errors = SettingsValidator.Validate(settings);
+
+        Assert.Contains(errors, error => error.Contains("目标类型", StringComparison.Ordinal));
+    }
 }

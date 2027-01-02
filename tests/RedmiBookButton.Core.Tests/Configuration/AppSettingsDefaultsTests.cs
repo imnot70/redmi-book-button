@@ -10,9 +10,10 @@ public sealed class AppSettingsDefaultsTests
     {
         var settings = AppSettingsDefaults.Create();
 
-        Assert.Equal(1, settings.SchemaVersion);
+        Assert.Equal(2, settings.SchemaVersion);
         Assert.Equal("default", settings.ActiveModeId);
         Assert.Equal(ShortPressAction.CycleModes, settings.ShortPressAction);
+        Assert.Null(settings.ApplicationLaunch);
         Assert.Equal(800, settings.LongPressThresholdMs);
         Assert.Equal(1200, settings.OverlayDurationMs);
 

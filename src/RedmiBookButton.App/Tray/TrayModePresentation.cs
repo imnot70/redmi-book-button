@@ -16,12 +16,12 @@ public sealed record TrayModePresentation(bool IsCustomMode, string IconFileName
 
         var isCustomMode = !string.Equals(mode.Id, ModeProfile.DefaultId, StringComparison.OrdinalIgnoreCase);
         var modeName = isCustomMode ? mode.Name : ModeProfile.DefaultName;
-        var toolTipText = LimitToolTipText($"键盘映射 - {modeName}");
+        var toolTipText = $"键盘映射 - {modeName}";
 
         return new TrayModePresentation(
             isCustomMode,
             isCustomMode ? ActiveIconFileName : InactiveIconFileName,
-            toolTipText);
+            LimitToolTipText(toolTipText));
     }
 
     private static string LimitToolTipText(string text)

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using RedmiBookButton.App.Applications;
 using RedmiBookButton.App.Startup;
 using RedmiBookButton.Core.Configuration;
 using RedmiBookButton.Core.Input;
@@ -19,6 +20,7 @@ public sealed class SettingsForm : Form
     private readonly Button _deleteModeButton;
     private readonly Button _activateModeButton;
     private readonly KeyMappingEditorControl _mappingEditor;
+    private readonly ApplicationLaunchSettingsControl _applicationLaunchSettings;
     private readonly ComboBox _shortPressAction;
     private readonly NumericUpDown _longPressThreshold;
     private readonly CheckBox _startWithWindows;
@@ -35,12 +37,14 @@ public sealed class SettingsForm : Form
         bool requiresExplicitSave,
         string? loadWarning,
         ModeCoordinator modeCoordinator,
-        StartupRegistrationService startupRegistration)
+        StartupRegistrationService startupRegistration,
+        IInstalledApplicationCatalog applicationCatalog)
     {
         _draftSettings = settings ?? throw new ArgumentNullException(nameof(settings));
         _requiresExplicitSave = requiresExplicitSave;
         _modeCoordinator = modeCoordinator ?? throw new ArgumentNullException(nameof(modeCoordinator));
         _startupRegistration = startupRegistration ?? throw new ArgumentNullException(nameof(startupRegistration));
+        _applicationLaunchSettings = new ApplicationLaunchSettingsControl(applicationCatalog);
         _draftModes = settings.Modes.ToList();
 
         Text = "Redmi Book Button 设置";
@@ -73,6 +77,7 @@ public sealed class SettingsForm : Form
 
         BuildGeneralPage();
         BuildModesPage();
+        BuildApplicationLaunchPage();
         BuildRootLayout();
         BindSettings(settings);
     }
@@ -129,6 +134,7 @@ public sealed class SettingsForm : Form
 
         _shortPressAction.Items.Add(new ActionOption(ShortPressAction.None, "不执行"));
         _shortPressAction.Items.Add(new ActionOption(ShortPressAction.CycleModes, "循环切换模式"));
+        _shortPressAction.Items.Add(new ActionOption(ShortPressAction.LaunchApplication, "启动配置的应用"));
 
         layout.Controls.Add(CreateFieldLabel("短按动作"), 0, 0);
         layout.Controls.Add(_shortPressAction, 1, 0);
@@ -149,6 +155,14 @@ public sealed class SettingsForm : Form
         layout.Controls.Add(_warningLabel, 1, 4);
 
         page.Controls.Add(layout);
+        _tabs.TabPages.Add(page);
+    }
+
+    private void BuildApplicationLaunchPage()
+    {
+        var page = new TabPage("应用启动");
+        _applicationLaunchSettings.Dock = DockStyle.Fill;
+        page.Controls.Add(_applicationLaunchSettings);
         _tabs.TabPages.Add(page);
     }
 
@@ -241,6 +255,7 @@ public sealed class SettingsForm : Form
         _shortPressAction.SelectedItem = _shortPressAction.Items
             .Cast<ActionOption>()
             .First(option => option.Action == settings.ShortPressAction);
+        _applicationLaunchSettings.LoadTarget(settings.ApplicationLaunch);
         _startWithWindows.Checked = _startupRegistration.IsEnabled;
         _loadingControls = false;
 
@@ -441,13 +456,20 @@ public sealed class SettingsForm : Form
             activeModeId = ModeProfile.DefaultId;
         }
 
+        if (!_applicationLaunchSettings.TryGetTarget(out var applicationLaunch, out error))
+        {
+            MessageBox.Show(this, error, "无法保存应用启动设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         var selectedAction = _shortPressAction.SelectedItem as ActionOption;
         var updated = _draftSettings with
         {
             ActiveModeId = activeModeId,
             ShortPressAction = selectedAction?.Action ?? ShortPressAction.CycleModes,
             LongPressThresholdMs = (int)_longPressThreshold.Value,
-            Modes = _draftModes.ToArray()
+            Modes = _draftModes.ToArray(),
+            ApplicationLaunch = applicationLaunch
         };
         var errors = SettingsValidator.Validate(updated);
         if (errors.Count != 0)
